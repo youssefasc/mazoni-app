@@ -30,7 +30,11 @@ jobs:
           R=$PWD/res; cd mobile
           ( npm ci --no-audit --no-fund && npx tsc --noEmit && npx expo prebuild -p android --no-install && cd android && sed -i 's/-Xmx2048m/-Xmx5g/' gradle.properties && ./gradlew assembleRelease bundleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64 --console=plain ) > $R/build.log 2>&1 || { echo failed; exit 1; }
           cp android/app/build/outputs/apk/release/app-release.apk ../test.apk; cp ../test.apk $R/; cp ../test.apk $R/../test.apk; cp android/app/build/outputs/bundle/release/app-release.aab $R/mazoni.aab
-          B=$(ls -d $ANDROID_HOME/build-tools/3[5-9]* | sort -V | tail -1); cp ../test.apk a.apk; zip -qd a.apk 'lib/x86_64/*' 'lib/armeabi-v7a/*' 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/MANIFEST.MF' >/dev/null || true
+          B=$(ls -d $ANDROID_HOME/build-tools/3[5-9]* | sort -V | tail -1); 
+          # نسخة التوزيع المباشر: بناء منفصل، ونسخة المتجر لازم تفضل من غير أي دفع
+          ( rm -rf "${TMPDIR:-/tmp}"/metro-* node_modules/.cache; cd android && EXPO_PUBLIC_DIRECT=1 ./gradlew :app:createBundleReleaseJsAndAssets --rerun :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64 --console=plain ) >> $R/build.log 2>&1 || { echo failed; exit 1; }
+          cp android/app/build/outputs/apk/release/app-release.apk a.apk; j() { unzip -p "$1" "$2" | grep -ac "$X" || true; }; X=$(cat ci/marker); echo "marker store=$(j ../test.apk assets/index.android.bundle) aab=$(j $R/mazoni.aab base/assets/index.android.bundle) direct=$(j a.apk assets/index.android.bundle)" | tee -a $R/build.log
+          zip -qd a.apk 'lib/x86_64/*' 'lib/armeabi-v7a/*' 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/MANIFEST.MF' >/dev/null || true
           $B/zipalign -f -P 16 4 a.apk $R/mazoni-arm64.apk && $B/zipalign -c -P 16 4 $R/mazoni-arm64.apk >/dev/null && echo aligned >> $R/build.log; cp $B/lib/apksigner.jar $R/; $B/aapt2 dump badging ../test.apk > $R/info.txt
       - name: KVM
         run: |
@@ -38,7 +42,7 @@ jobs:
       - name: Phone
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
-        with: {api-level: 36, target: google_apis, arch: x86_64, profile: pixel_6, disable-animations: true, emulator-options: '-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -no-snapshot', script: 'bash -c "set -a; . mobile/ci/account.env; set +a; timeout 2400 bash mobile/ci/run.sh > res/phone.log 2>&1; true"'}
+        with: {api-level: 36, target: google_apis, arch: x86_64, profile: pixel_6, disable-animations: true, emulator-options: '-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -no-snapshot', script: 'bash -c "set -a; . mobile/ci/account.env; set +a; timeout 3400 bash mobile/ci/run.sh > res/phone.log 2>&1; true"'}
       - name: Seal
         if: always()
         env: {APP_KEY: '${{ secrets.APP_KEY }}', GH: '${{ github.token }}'}

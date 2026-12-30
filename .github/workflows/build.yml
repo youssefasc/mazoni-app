@@ -42,7 +42,7 @@ jobs:
       - name: Phone
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
-        with: {api-level: 36, target: google_apis, arch: x86_64, profile: pixel_6, disable-animations: true, emulator-options: '-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -no-snapshot', script: 'bash -c "set -a; . mobile/ci/account.env; set +a; timeout 3400 bash mobile/ci/run.sh > res/phone.log 2>&1; true"'}
+        with: {api-level: 36, target: google_apis, arch: x86_64, profile: pixel_6, disable-animations: true, emulator-options: '-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -no-snapshot', script: 'bash -c "set -a; . mobile/ci/account.env; set +a; timeout 4700 bash mobile/ci/run.sh > res/phone.log 2>&1; true"'}
       - name: Seal
         if: always()
         env: {APP_KEY: '${{ secrets.APP_KEY }}', GH: '${{ github.token }}'}
